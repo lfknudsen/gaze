@@ -117,6 +117,9 @@ var accepted = []string{".mp4", ".avi", ".flv", ".mkv", ".mpeg"}
 
 func main() {
 	flag.Parse()
+	if flag.NArg() > 0 && flag.Args()[0] == "--help" {
+		*help = true
+	}
 	if *help {
 		printHelp()
 		os.Exit(0)
@@ -132,8 +135,21 @@ func main() {
 			names = append(names, entry.Name())
 		}
 	}
+	length := len(names)
+	if length == 0 {
+		fmt.Println("No video files.")
+		os.Exit(0)
+	}
+
 	infoList := make([]*VideoInfo, len(names))
-	if !*sequential {
+	if *sequential {
+		for i := range names {
+			fmt.Printf("\rComputing file %d/%d...", i + 1, length)
+			infoList[i] = probe(names[i])
+		}
+		fmt.Print("\r")
+	} else {
+		fmt.Printf("Computing %d files...", length)
 		wg := new(sync.WaitGroup)
 		for i := range names {
 			wg.Go(func() {
@@ -141,10 +157,7 @@ func main() {
 			})
 		}
 		wg.Wait()
-	} else {
-		for i := range names {
-			infoList[i] = probe(names[i])
-		}
+		fmt.Print("\r")
 	}
 
 	sortFunc := selectSortFunction()
