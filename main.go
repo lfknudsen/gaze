@@ -131,9 +131,6 @@ var accepted = []string{".mp4", ".avi", ".flv", ".mkv", ".mpeg"}
 
 func main() {
 	flag.Parse()
-	if flag.NArg() > 0 && flag.Args()[0] == "--help" {
-		*help = true
-	}
 	if *help {
 		printHelp()
 		os.Exit(0)
