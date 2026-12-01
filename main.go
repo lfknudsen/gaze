@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"flag"
 	"fmt"
-	"io"
 	"log"
 	"math"
 	"os"
@@ -23,11 +22,6 @@ import (
 	"github.com/dustin/go-humanize"
 	"github.com/juju/ansiterm"
 )
-
-func closePipe(r *io.PipeReader, w *io.PipeWriter) {
-	_ = r.Close()
-	_ = w.Close()
-}
 
 type VideoInfo struct {
 	Name                   string
