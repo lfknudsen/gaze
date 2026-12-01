@@ -21,6 +21,7 @@ import (
 	"golang.org/x/text/message"
 
 	"github.com/dustin/go-humanize"
+	"github.com/juju/ansiterm"
 )
 
 func closePipe(r *io.PipeReader, w *io.PipeWriter) {
@@ -165,8 +166,8 @@ func main() {
 
 	sortFunc := selectSortFunction()
 	slices.SortFunc(infoList, sortFunc)
-	tabber := tabwriter.NewWriter(os.Stdout, 2, 3, 2, ' ', tabwriter.AlignRight)
-	_, err = fmt.Fprint(tabber, "BITRATE\tWIDTH\tHEIGHT\tFPS\t\tSIZE\t\tNAME\n")
+	tabber := ansiterm.NewTabWriter(os.Stdout, 2, 3, 2, ' ', tabwriter.AlignRight)
+	_, err = fmt.Fprint(tabber, "\033[92mBITRATE\tWIDTH\tHEIGHT\tFPS\t\tSIZE\t\tNAME\033[0m\n")
 	if err != nil {
 		log.Fatal(err)
 	}
