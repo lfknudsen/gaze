@@ -18,6 +18,8 @@ import (
 
 	"golang.org/x/text/language"
 	"golang.org/x/text/message"
+
+	"github.com/dustin/go-humanize"
 )
 
 func closePipe(r *io.PipeReader, w *io.PipeWriter) {
@@ -28,7 +30,16 @@ func closePipe(r *io.PipeReader, w *io.PipeWriter) {
 type VideoInfo struct {
 	Name                   string
 	Width, Height, Bitrate int64
+	Size				   uint64
 	Framerate              float64
+}
+
+func getSize(path string) uint64 {
+	fileInfo, err := os.Stat(path)
+	if err == nil {
+		return uint64(fileInfo.Size())
+	}
+	return 0
 }
 
 func probe(path string) *VideoInfo {
@@ -59,12 +70,15 @@ func probe(path string) *VideoInfo {
 	bitrate, err := strconv.ParseInt(strings.TrimSpace(bitrateStr), 10, 64)
 	closePipe(pipeReader, pipeWriter)
 	_ = cmd.Wait()
+
+
 	info := VideoInfo{
 		Name:      path,
 		Width:     width,
 		Height:    height,
 		Bitrate:   bitrate,
 		Framerate: framerate,
+		Size:      getSize(path),
 	}
 	return &info
 }
@@ -163,14 +177,15 @@ func main() {
 	sortFunc := selectSortFunction()
 	slices.SortFunc(infoList, sortFunc)
 	tabber := tabwriter.NewWriter(os.Stdout, 2, 3, 2, ' ', tabwriter.AlignRight)
-	_, err = fmt.Fprint(tabber, "BITRATE\tWIDTH\tHEIGHT\tFPS\t\tNAME\n")
+	_, err = fmt.Fprint(tabber, "BITRATE\tWIDTH\tHEIGHT\tFPS\t\tSIZE\t\tNAME\n")
 	if err != nil {
 		log.Fatal(err)
 	}
 	var p = message.NewPrinter(language.English)
 	for _, info := range infoList {
-		str := p.Sprintf("%d\t%d\t%d\t%d\t\t%s\n",
-			info.Bitrate, info.Width, info.Height, int64(math.Round(info.Framerate)), info.Name)
+		str := p.Sprintf("%d\t%d\t%d\t%d\t\t%s\t\t%s\n",
+			info.Bitrate, info.Width, info.Height, int64(math.Round(info.Framerate)),
+			humanize.Bytes(info.Size), info.Name)
 		_, err = fmt.Fprint(tabber, str)
 		if err != nil {
 			log.Fatal(err)
