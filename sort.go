@@ -71,7 +71,7 @@ func sortBySize(a *VideoInfo, b *VideoInfo) int {
 }
 
 func sortByNameDesc(a *VideoInfo, b *VideoInfo) int {
-	return strings.Compare(b.Name, a.Name)
+	return sortByName(b, a)
 }
 
 func sortByWidthDesc(a *VideoInfo, b *VideoInfo) int {
