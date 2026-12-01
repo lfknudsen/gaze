@@ -110,7 +110,9 @@ var sorting = flag.String("s", "na", "how to sort the output. Options are:\n"+
 	" 'wa': By width, ascending.\n"+
 	" 'wd': By width, descending.\n"+
 	" 'ha': By height, ascending.\n"+
-	" 'hd': By height, descending.\n")
+	" 'hd': By height, descending.\n"+
+	" 'sa': By size, ascending.\n"+
+	" 'sd': By size, descending.\n")
 
 var help = flag.Bool("h", false, "print this help message and exit")
 

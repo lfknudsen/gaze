@@ -56,6 +56,16 @@ func sortByFramerate(a *VideoInfo, b *VideoInfo) int {
 	return 0
 }
 
+func sortBySize(a *VideoInfo, b *VideoInfo) int {
+	if a.Size > b.Size {
+		return 1
+	}
+	if a.Size < b.Size {
+		return -1
+	}
+	return 0
+}
+
 func sortByNameDesc(a *VideoInfo, b *VideoInfo) int {
 	return strings.Compare(b.Name, a.Name)
 }
@@ -78,6 +88,10 @@ func sortByBitrateDesc(a *VideoInfo, b *VideoInfo) int {
 
 func sortByFramerateDesc(a *VideoInfo, b *VideoInfo) int {
 	return sortByFramerate(b, a)
+}
+
+func sortBySizeDesc(a *VideoInfo, b *VideoInfo) int {
+	return sortBySize(b, a)
 }
 
 func selectSortFunction() func(a *VideoInfo, b *VideoInfo) int {
@@ -106,6 +120,10 @@ func selectSortFunction() func(a *VideoInfo, b *VideoInfo) int {
 		return sortByBitrate
 	case "bd":
 		return sortByBitrateDesc
+	case "sa":
+		return sortBySize
+	case "sd":
+		return sortBySizeDesc
 	default:
 		return sortByName
 	}
