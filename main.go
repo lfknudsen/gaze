@@ -1,7 +1,6 @@
 package main
 
 import (
-	"bufio"
 	"bytes"
 	"flag"
 	"fmt"
@@ -95,30 +94,6 @@ func probe(path string) *VideoInfo {
 	}
 
 	return &info
-}
-
-func getBitrate(path string) string {
-	cmd := exec.Command("ffprobe",
-		"-v", "0",
-		"-of", "default=nk=1:nw=1",
-		"-show_entries", "format=bit_rate",
-		path)
-	pipeReader, pipeWriter := io.Pipe()
-	cmd.Stdout = pipeWriter
-	reader := bufio.NewReader(pipeReader)
-	err := cmd.Start()
-	if err != nil {
-		closePipe(pipeReader, pipeWriter)
-		log.Fatal(err)
-	}
-	capturedOutput, err := reader.ReadString('\n')
-	capturedOutput = strings.TrimSpace(capturedOutput)
-	closePipe(pipeReader, pipeWriter)
-	_ = cmd.Wait()
-	if err != nil {
-		log.Fatal(err)
-	}
-	return capturedOutput
 }
 
 func printHelp() {
