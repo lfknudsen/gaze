@@ -2,8 +2,12 @@ package main
 
 import "strings"
 
+func NormaliseName(name string) string {
+	return strings.ToUpper(strings.Trim(name, " -_.,+'`´\t\n\r"))
+}
+
 func sortByName(a *VideoInfo, b *VideoInfo) int {
-	return strings.Compare(a.Name, b.Name)
+	return strings.Compare(a.NormalisedName, b.NormalisedName)
 }
 
 func sortByWidth(a *VideoInfo, b *VideoInfo) int {

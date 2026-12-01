@@ -25,6 +25,7 @@ import (
 
 type VideoInfo struct {
 	Name                   string
+	NormalisedName         string
 	Width, Height, Bitrate int64
 	Size                   uint64
 	Framerate              float64
@@ -60,8 +61,9 @@ func probe(path string) *VideoInfo {
 	}
 
 	info := VideoInfo{
-		Name: path,
-		Size: getSize(path),
+		Name:           path,
+		NormalisedName: NormaliseName(path),
+		Size:           getSize(path),
 	}
 
 	stringVer := writer.String()
