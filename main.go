@@ -2,6 +2,7 @@ package main
 
 import (
 	"bufio"
+	"bytes"
 	"flag"
 	"fmt"
 	"io"
@@ -10,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -30,7 +32,7 @@ func closePipe(r *io.PipeReader, w *io.PipeWriter) {
 type VideoInfo struct {
 	Name                   string
 	Width, Height, Bitrate int64
-	Size				   uint64
+	Size                   uint64
 	Framerate              float64
 }
 
@@ -42,50 +44,65 @@ func getSize(path string) uint64 {
 	return 0
 }
 
+var rxWidth = regexp.MustCompile(`width=(\d+)`)
+var rxHeight = regexp.MustCompile(`height=(\d+)`)
+var rxFPS = regexp.MustCompile(`r_frame_rate=(\d*/?\d+)`)
+var rxBitrate = regexp.MustCompile(`bit_rate=(\d+)`)
+
 func probe(path string) *VideoInfo {
-	cmd := exec.Command("ffprobe", "-v", "0", "-of", "default=nk=1:nw=1",
-		"-select_streams", "v", "-show_entries", "stream=width,height,r_frame_rate",
-		"-show_entries", "format=bit_rate", path)
-	pipeReader, pipeWriter := io.Pipe()
-	cmd.Stdout = pipeWriter
-	reader := bufio.NewReader(pipeReader)
-	err := cmd.Start()
+	cmd := exec.Command("ffprobe",
+		"-v", "0",
+		"-of", "default=nk=0:nw=1",
+		"-select_streams", "v",
+		"-show_entries", "stream=width,height,r_frame_rate:format=bit_rate",
+		path)
+
+	buffer := make([]byte, 0, 100)
+	writer := bytes.NewBuffer(buffer)
+	cmd.Stdout = writer
+	err := cmd.Run()
 	if err != nil {
-		closePipe(pipeReader, pipeWriter)
 		log.Fatal(err)
 	}
-	widthStr, _ := reader.ReadString('\n')
-	width, err := strconv.ParseInt(strings.TrimSpace(widthStr), 10, 64)
-
-	heightStr, _ := reader.ReadString('\n')
-	height, err := strconv.ParseInt(strings.TrimSpace(heightStr), 10, 64)
-
-	framerateStr, _ := reader.ReadString('\n')
-	aboveStr, belowStr, _ := strings.Cut(framerateStr, "/")
-	above, _ := strconv.ParseFloat(strings.TrimSpace(aboveStr), 64)
-	below, _ := strconv.ParseFloat(strings.TrimSpace(belowStr), 64)
-	framerate := above / below
-
-	bitrateStr, _ := reader.ReadString('\n')
-	bitrate, err := strconv.ParseInt(strings.TrimSpace(bitrateStr), 10, 64)
-	closePipe(pipeReader, pipeWriter)
-	_ = cmd.Wait()
-
 
 	info := VideoInfo{
-		Name:      path,
-		Width:     width,
-		Height:    height,
-		Bitrate:   bitrate,
-		Framerate: framerate,
-		Size:      getSize(path),
+		Name: path,
+		Size: getSize(path),
 	}
+
+	stringVer := writer.String()
+	matches := rxWidth.FindStringSubmatch(stringVer)
+	if len(matches) > 1 {
+		info.Width, _ = strconv.ParseInt(strings.TrimSpace(matches[1]), 10, 64)
+	}
+
+	matches = rxHeight.FindStringSubmatch(stringVer)
+	if len(matches) > 1 {
+		info.Height, _ = strconv.ParseInt(strings.TrimSpace(matches[1]), 10, 64)
+	}
+
+	matches = rxFPS.FindStringSubmatch(stringVer)
+	if len(matches) > 1 {
+		aboveStr, belowStr, _ := strings.Cut(matches[1], "/")
+		above, _ := strconv.ParseFloat(strings.TrimSpace(aboveStr), 64)
+		below, _ := strconv.ParseFloat(strings.TrimSpace(belowStr), 64)
+		info.Framerate = above / below
+	}
+
+	matches = rxBitrate.FindStringSubmatch(stringVer)
+	if len(matches) > 1 {
+		info.Bitrate, _ = strconv.ParseInt(strings.TrimSpace(matches[1]), 10, 64)
+	}
+
 	return &info
 }
 
 func getBitrate(path string) string {
-	cmd := exec.Command("ffprobe", "-v", "0", "-of",
-		"default=nk=1:nw=1", "-show_entries", "format=bit_rate", path)
+	cmd := exec.Command("ffprobe",
+		"-v", "0",
+		"-of", "default=nk=1:nw=1",
+		"-show_entries", "format=bit_rate",
+		path)
 	pipeReader, pipeWriter := io.Pipe()
 	cmd.Stdout = pipeWriter
 	reader := bufio.NewReader(pipeReader)
@@ -155,7 +172,7 @@ func main() {
 	infoList := make([]*VideoInfo, len(names))
 	if *sequential {
 		for i := range names {
-			fmt.Printf("\rComputing file %d/%d...", i + 1, length)
+			fmt.Printf("\rComputing file %d/%d...", i+1, length)
 			infoList[i] = probe(names[i])
 		}
 		fmt.Print("\r")
@@ -181,8 +198,11 @@ func main() {
 	var p = message.NewPrinter(language.English)
 	for _, info := range infoList {
 		str := p.Sprintf("%d\t%d\t%d\t%d\t\t%s\t\t%s\n",
-			info.Bitrate, info.Width, info.Height, int64(math.Round(info.Framerate)),
-			humanize.Bytes(info.Size), info.Name)
+			info.Bitrate,
+			info.Width, info.Height,
+			int64(math.Round(info.Framerate)),
+			humanize.Bytes(info.Size),
+			info.Name)
 		_, err = fmt.Fprint(tabber, str)
 		if err != nil {
 			log.Fatal(err)
