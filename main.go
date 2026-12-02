@@ -29,6 +29,7 @@ type VideoInfo struct {
 	Width, Height, Bitrate int64
 	Size                   uint64
 	Framerate              float64
+	Audio		       bool
 }
 
 func getSize(path string) uint64 {
@@ -96,6 +97,23 @@ func probe(path string) *VideoInfo {
 	return &info
 }
 
+func probeAudio(path string) bool {
+	cmd := exec.Command("ffprobe",
+		"-v", "0",
+		"-of", "default=nk=0:nw=1",
+		"-select_streams", "a",
+		"-show_entries", "stream=codec_type",
+		path)
+	buffer := make([]byte, 0, 100)
+	writer := bytes.NewBuffer(buffer)
+	cmd.Stdout = writer
+	err := cmd.Run()
+	if err != nil {
+		log.Fatal(err)
+	}
+	return writer.Len() > 0
+}
+
 func printHelp() {
 	fmt.Printf("Usage: gaze [OPTIONS]\nOptions:\n")
 	flag.PrintDefaults()
@@ -122,6 +140,8 @@ var sorting = flag.String("s", "na", "how to sort the output. Options are:\n"+
 var help = flag.Bool("h", false, "print this help message and exit")
 
 var dry = flag.Bool("d", false, "print the ffprobe command and exit")
+
+var audio = flag.Bool("a", false, "show a column indicating if the video has an audio stream.")
 
 var accepted = []string{".mp4", ".avi", ".flv", ".mkv", ".mpeg"}
 
@@ -153,6 +173,9 @@ func main() {
 		for i := range names {
 			fmt.Printf("\rComputing file %d/%d...", i+1, length)
 			infoList[i] = probe(names[i])
+			if *audio {
+				infoList[i].Audio = probeAudio(names[i])
+			}
 		}
 		fmt.Print("\r")
 	} else {
@@ -161,6 +184,9 @@ func main() {
 		for i := range names {
 			wg.Go(func() {
 				infoList[i] = probe(names[i])
+				if *audio {
+					infoList[i].Audio = probeAudio(names[i])
+				}
 			})
 		}
 		wg.Wait()
@@ -170,18 +196,33 @@ func main() {
 	sortFunc := selectSortFunction()
 	slices.SortFunc(infoList, sortFunc)
 	tabber := ansiterm.NewTabWriter(os.Stdout, 2, 3, 2, ' ', tabwriter.AlignRight)
-	_, err = fmt.Fprint(tabber, "\033[92mBITRATE\tWIDTH\tHEIGHT\tFPS\t\tSIZE\t\tNAME\033[0m\n")
+	if *audio {
+		_, err = fmt.Fprint(tabber, "\033[92mBITRATE\tWIDTH\tHEIGHT\tFPS\t\tSIZE\t\tAUDIO\t\tNAME\033[0m\n")
+	} else {
+		_, err = fmt.Fprint(tabber, "\033[92mBITRATE\tWIDTH\tHEIGHT\tFPS\t\tSIZE\t\tNAME\033[0m\n")
+	}
 	if err != nil {
 		log.Fatal(err)
 	}
 	var p = message.NewPrinter(language.English)
 	for _, info := range infoList {
-		str := p.Sprintf("%d\t%d\t%d\t%d\t\t%s\t\t%s\n",
-			info.Bitrate,
-			info.Width, info.Height,
-			int64(math.Round(info.Framerate)),
-			humanize.Bytes(info.Size),
-			info.Name)
+		var str string
+		if *audio {
+			str = p.Sprintf("%d\t%d\t%d\t%d\t\t%s\t\t%v\t\t%s\n",
+				info.Bitrate,
+				info.Width, info.Height,
+				int64(math.Round(info.Framerate)),
+				humanize.Bytes(info.Size),
+				info.Audio,
+				info.Name)
+		} else {
+			str = p.Sprintf("%d\t%d\t%d\t%d\t\t%s\t\t%s\n",
+				info.Bitrate,
+				info.Width, info.Height,
+				int64(math.Round(info.Framerate)),
+				humanize.Bytes(info.Size),
+				info.Name)
+		}
 		_, err = fmt.Fprint(tabber, str)
 		if err != nil {
 			log.Fatal(err)
