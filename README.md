@@ -26,6 +26,8 @@ gaze [OPTIONS]
 
 Options:
   -c    run sequentially
+  -d    print the ffprobe command that would have been executed and exit
+  -a    also print a column that shows if the given video has an audio track
   -h    print this help message and exit
   -s string
         how to sort the output. Options are:
