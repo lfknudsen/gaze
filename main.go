@@ -51,7 +51,10 @@ func probe(path string) *VideoInfo {
 		"-select_streams", "v",
 		"-show_entries", "stream=width,height,r_frame_rate:format=bit_rate",
 		path)
-
+	if *dry {
+		fmt.Println("\r"+cmd.String())
+		os.Exit(0)
+	}
 	buffer := make([]byte, 0, 100)
 	writer := bytes.NewBuffer(buffer)
 	cmd.Stdout = writer
@@ -117,6 +120,8 @@ var sorting = flag.String("s", "na", "how to sort the output. Options are:\n"+
 	" 'sd': By size, descending.\n")
 
 var help = flag.Bool("h", false, "print this help message and exit")
+
+var dry = flag.Bool("d", false, "print the ffprobe command and exit")
 
 var accepted = []string{".mp4", ".avi", ".flv", ".mkv", ".mpeg"}
 
